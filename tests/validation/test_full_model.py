@@ -22,8 +22,8 @@ from thermosim.validation.crosscheck import compare_with_lumped, richardson
 
 EXAMPLES = example_scenarios()
 
-# Cell sizes of the lumped comparison: coarse enough for the default test run (k_eff_scale = 100
-# makes the explicit time step tiny), fine enough that the geometry is represented well.
+# Cell sizes of the lumped comparison: coarse enough for the default test run (a well-mixed
+# liquid makes the explicit time step tiny), fine enough that the geometry is represented well.
 LUMPED_CELL_M = {
     "small_pot_stove": 0.02,
     "kettle_electric_insulated": 0.02,
@@ -33,9 +33,10 @@ LUMPED_CELL_M = {
 
 @pytest.mark.parametrize("name", sorted(LUMPED_CELL_M))
 def test_well_mixed_3d_agrees_with_the_lumped_model(name: str) -> None:
-    """k_eff_scale = 100 forces a well-mixed liquid; then the 3-D time to target must be within
-    3 % of the lumped model's (they share the property and correlation functions)."""
-    cmp = compare_with_lumped(EXAMPLES[name], k_eff_scale=100.0, cell_size_m=LUMPED_CELL_M[name])
+    """k_eff_scale = 5 (Nu = 10 Ra^(1/3)) forces a well-mixed liquid; then the 3-D time to target
+    must be within 3 % of the lumped model's (they share the property and correlation
+    functions)."""
+    cmp = compare_with_lumped(EXAMPLES[name], k_eff_scale=5.0, cell_size_m=LUMPED_CELL_M[name])
     print(
         f"\n{name}: 3-D {cmp.time_3d_s:.0f} s, lumped {cmp.time_lumped_s:.0f} s, "
         f"error {100 * cmp.rel_error:+.2f} % (dx = {cmp.cell_size_m * 1e3:.0f} mm, "
@@ -116,8 +117,13 @@ def test_grid_convergence_of_the_propane_example() -> None:
     The mean-temperature time to target is almost grid independent (the whole run is dominated
     by the energy balance): it must agree to 0.2 % between all three levels. The local
     temperatures converge monotonically with an observed order and a Richardson-extrapolated
-    value, and the 5 mm result must be within 2 % (of the temperature rise) of it."""
-    sc = EXAMPLES["kettle_propane_40L"]
+    value, and the 5 mm result must be within 2 % (of the temperature rise) of it.
+
+    This checks the discretization, so it runs with k_eff_scale = 0.05 (Nu = 0.1 Ra^(1/3)):
+    that keeps real temperature gradients to converge, and a 5 mm run of a few minutes. At the
+    calibrated default the liquid is nearly uniform and the run takes about an hour."""
+    sc = EXAMPLES["kettle_propane_40L"].model_copy(deep=True)
+    sc.model.k_eff_scale = 0.05
     times, centre, wall = [], [], []
     t_probe = 1500.0
     for dx in (0.02, 0.01, 0.005):
