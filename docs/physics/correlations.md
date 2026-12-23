@@ -111,13 +111,15 @@ Assumptions: well-mixed saturated gas, uniform lid temperature, dry-air properti
 ## Effective conductivity `k_effective`
 
 `k_eff = k_mol max(1, scale C Ra^(1/3))`, `Ra = g beta |T_hot - T_bulk| H^3 / (nu alpha)`,
-wort properties at `T_bulk`, `H` = liquid depth, `C = K_EFF_C = 0.1`.
+wort properties at `T_bulk`, `H` = liquid depth, `C = K_EFF_C = 2.0`.
 
 **This is a modelling closure, not a measured property.** It represents the mixing by
 natural convection in the Phase 1 conduction-only model through a Rayleigh-Benard-type
-scaling (Nu ~ Ra^(1/3)); the constant and `scale` are to be calibrated against measurements in
-WP23. Applying `scale` to the Nusselt number (rather than to the whole product) keeps
-`k_eff >= k_mol`.
+scaling (Nu ~ Ra^(1/3)). `C` was calibrated in WP23 so that the time to target matches the
+buoyant flow solver at 20 mm cells; see [k_eff_calibration.md](k_eff_calibration.md) for the
+data, the validity range and the **run-time cost** (the explicit time step is proportional to
+`1 / k_eff`). Applying `scale` to the Nusselt number (rather than to the whole product) keeps
+`k_eff >= k_mol`; `scale = 0.05` reproduces the Phase 1 value `C = 0.1`.
 
 ## Contract change requests
 

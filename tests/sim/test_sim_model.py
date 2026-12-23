@@ -146,13 +146,12 @@ def test_solver_error_sets_error_stop(example: Example, monkeypatch: pytest.Monk
 
 
 def test_lumped_agreement_40L_propane_no_losses(example: Example) -> None:
-    """Well mixed (k_eff_scale = 50), no wind, losses disabled: the time to target equals the
+    """Well mixed (k_eff_scale = 2.5), no wind, losses disabled: the time to target equals the
     hand estimate (energy to heat the liquid + the vessel) / delivered power within 3 %."""
     sc = example("kettle_propane_40L", max_sim_time_s=6000.0, cell_size_m=0.04)
-    # The schema caps k_eff_scale at 10; bypass validation for this well-mixed test.
     sc = sc.model_copy(
         update={
-            "model": sc.model.model_copy(update={"k_eff_scale": 50.0}),
+            "model": sc.model.model_copy(update={"k_eff_scale": 2.5}),
             "atmosphere": sc.atmosphere.model_copy(update={"wind_speed_m_s": 0.0}),
         }
     )
