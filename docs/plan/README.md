@@ -194,4 +194,4 @@ one wrong or insufficient:
 - [ ] Phase 1 sign-off: the user runs the GUI on Windows and checks a real
       heat-up if possible.
 - [ ] Before Phase 2: refine PHASE2.md using the WP20 results (target GPU:
-      GTX 1060).
+      RTX 2070 Super and GTX 1060).

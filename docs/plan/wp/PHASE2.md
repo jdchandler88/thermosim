@@ -4,9 +4,11 @@
 tightly than Phase 1 on purpose. The coordinator refines them, and updates
 CONTRACTS.md, once WP20 reports and Phase 1 results are known.
 
-**Target hardware:** an NVIDIA **GTX 1060** (Pascal architecture, CUDA compute
-capability 6.1, 3 or 6 GB of memory). Consequences that every Phase 2 package
-must respect:
+**Target hardware:** two NVIDIA cards, and both must work: the desktop's
+**RTX 2070 Super** (Turing, compute capability 7.5, 8 GB), where the GPU check
+runs first, and the laptop's **GTX 1060** (Pascal, compute capability 6.1, 3 or
+6 GB). The 1060 is the floor. Consequences that every Phase 2 package must
+respect:
 - **Use CUDA 12.x toolchains and wheels.** CUDA 13 dropped support for Pascal
   cards, and some recent PyTorch/CuPy builds have dropped compute capability
   6.1. WP20 must confirm a pinned, working combination on Windows.
@@ -61,7 +63,7 @@ must respect:
   here only with Numba's CUDA simulator (`NUMBA_ENABLE_CUDASIM=1`, slow but
   correct). Real GPU timing must run on the user's Windows PC.
 - **Backend: Numba**, with **Numba CPU** first and **Numba CUDA** (`numba-cuda`,
-  CUDA 12.x wheels) for the GTX 1060 later. Same language and toolchain as
+  CUDA 12.x wheels) for the RTX 2070 Super and GTX 1060 later. Same language and toolchain as
   Phase 1; the kernels are written point-wise so the CPU `prange` kernels port
   to `@cuda.jit` almost line for line. The other candidates (CuPy, Taichi,
   PyTorch) are dropped: none is needed, and each adds a heavy dependency with
@@ -192,7 +194,7 @@ must respect:
   the iteration loop on the device (few host round-trips per step), float32.
 - Automatic backend choice with CPU fallback; a setting to force CPU.
 - Validate under `NUMBA_ENABLE_CUDASIM=1` against the CPU solver at small sizes;
-  the user measures real speed on the GTX 1060.
+  the user measures real speed on both cards.
 
 ## WP23: Calibrating the Phase 1 effective conductivity (S)
 

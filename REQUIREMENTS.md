@@ -47,9 +47,11 @@ controller. Boil-off comes later. Panning the slice comes later
   images. Setups are saved as TOML files. `uv` manages the project and its
   dependencies.
 - **T4** The GPU backend for Phase 2 is chosen by a short trial phase (spike)
-  before the flow solver is built. The target GPU is an **NVIDIA GTX 1060**
-  (Pascal architecture, CUDA compute capability 6.1, 3 or 6 GB). That means
-  CUDA 12.x tooling and single-precision (float32) math for the flow solver.
+  before the flow solver is built. Two target GPUs, both supported: the
+  desktop's **NVIDIA RTX 2070 Super** (Turing, compute capability 7.5, 8 GB) and
+  the laptop's **GTX 1060** (Pascal, compute capability 6.1, 3 or 6 GB). The
+  1060 sets the floor: CUDA 12.x tooling, single-precision (float32) math, and
+  a memory budget of about 2.5 GB.
 - **T5** The old Java/JavaFX code is deleted once the Python app replaces it.
   Git history keeps it.
 - **T6** The simulation core is a library with no GUI dependency.
@@ -222,7 +224,7 @@ controller. Boil-off comes later. Panning the slice comes later
 | Question | Answer |
 |---|---|
 | Run modes (B3) | Accepted as described: fast mode plus real-time mode with live power control |
-| Graphics card | NVIDIA GTX 1060 (affects Phase 2 only; see T4) |
+| Graphics card | RTX 2070 Super (desktop) and GTX 1060 (laptop); plan for both (affects Phase 2 only; see T4) |
 | Delete the Java code | Yes, once the Python app replaces it (T5) |
 | Accuracy | "Close enough"; no fixed tolerance (X2) |
 | Default units | US (B7) |
