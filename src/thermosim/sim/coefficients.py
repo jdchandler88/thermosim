@@ -9,11 +9,13 @@ Modelling choices (all SI, temperatures in K):
 * Liquid volumetric heat capacity comes from a 1-D table of ``rho(T, sg) * cp(T, sg)``
   interpolated linearly (0.1 K spacing), because evaluating the property correlations on every
   cell of a fine grid would dominate the run time.
-* ``k_liquid`` (effective-conductivity mode) is uniform: `k_effective` at the mean liquid
+* Effective-conductivity mode: the liquid conductivity is uniform, `k_effective` at the mean liquid
   temperature with the temperature of the heat source as the hot side (burner: weighted mean of
   the shell nodes under the footprint; element: weighted mean of the element cells). When the
   source is off, the larger of the wetted-area-weighted mean temperature of the wetted shell and
-  the mean liquid temperature is used.
+  the mean liquid temperature is used. So that it does not limit the time step, ``k_effective``
+  is split (WP25): ``k_liquid`` is the part up to ``Nu = K_STEP_C Ra^(1/3)``, which the solver
+  conducts, and the excess ``cache.k_mix`` is applied by `ThermalSolver.mix_liquid`.
 * Flow mode (``model.liquid_transport == "flow"``): ``k_liquid`` is the molecular conductivity
   of each cell plus the subgrid conductivity ``cache.k_turb`` of the flow solver (zero without a
   subgrid model); the mixing closure ``k_effective`` is not used, because the advective heat
@@ -63,6 +65,9 @@ _H_OUT_GUESS = 10.0  # W/(m^2 K), first estimate of the outer coefficient
 _MIN_GAP_M = 0.01
 _SUPERHEAT_CAP_K = 30.0  # K above the boiling point, cap of the k_effective hot side
 _AIR_T_MAX = 449.0  # air property fits are valid to 450 K
+# Nu = K_STEP_C Ra^(1/3) is the largest conductivity the explicit solver conducts with; the rest
+# of k_effective is applied by mixing (WP25). ``math.inf`` turns the split off (for comparisons).
+K_STEP_C = 0.1
 
 
 def _water_T(T: F64 | float) -> F64 | float:
@@ -111,6 +116,7 @@ class CoefficientCache:
     flow: bool = False
     rho0: float = 1000.0
     k_turb: F64 | None = None
+    k_mix: float = 0.0  # W/(m K), conductivity applied by mixing instead of conduction
     h_lid_prev: float = _H_OUT_GUESS
     coeffs: StepCoefficients | None = None
     h_out_full: F64 = field(default_factory=lambda: np.zeros(0))
@@ -263,7 +269,10 @@ def build_coefficients(
         k_eff = float(
             cr.k_effective(_water_T(T_mean), T_src, domain.fill_height, sg, cache.k_eff_scale)
         )
-        coeffs.k_liquid.fill(k_eff)
+        step_scale = min(cache.k_eff_scale, K_STEP_C / cr.K_EFF_C)
+        k_step = float(cr.k_effective(_water_T(T_mean), T_src, domain.fill_height, sg, step_scale))
+        coeffs.k_liquid.fill(k_step)
+        cache.k_mix = max(k_eff - k_step, 0.0)
 
     # --- liquid-side film (nucleate boiling acts on the wetted surface, which is colder than
     # the shell node by the half-wall conduction drop, hence the series form)

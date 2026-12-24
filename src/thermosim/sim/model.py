@@ -12,6 +12,10 @@ Time step: ``dt = min(stable_dt, 1 s, time to the next sample / snapshot / coeff
 time to max time, time to `until_t`)``. The stable time step is evaluated once per coefficient
 refresh (the liquid-side coefficients that set it only change then).
 
+Effective-conductivity mode: each thermal step is followed by the operator-split mixing of the
+liquid (`thermosim.solver.mixing`), which stands for the part of the effective conductivity that
+the step itself does not conduct. It moves no heat across the liquid boundary.
+
 Flow mode (``model.liquid_transport == "flow"``, Phase 2): every step first advances the CPU flow
 solver (`thermosim.flow.FlowSolver`) with the current liquid temperatures. The advective heat
 source ``q_adv`` it returns (W per cell, sums to zero) is added to the heat source of the liquid
@@ -224,6 +228,7 @@ class Model:
             if self.flow is not None:
                 coeffs = self._flow_step(st, coeffs, dt)
             flows = self.solver.step(st, coeffs, dt, reuse_conductances=True, swap_buffers=True)
+            self.solver.mix_liquid(st, dt, self._cache.k_mix, self.domain.fill_height)
             self.cumulative.add(flows)
             self.gross_J += sp.gross_W * dt
             self._last_cmd, self._last_sp = cmd, sp

@@ -346,7 +346,7 @@ def test_k_effective() -> None:
     k = cr.k_effective(Tb, Tb + 5.0, 0.32, 1.0)
     assert k == pytest.approx(kmol * cr.K_EFF_C * ra_wort(Tb, 5.0, 0.32) ** (1 / 3), rel=1e-9)
     assert 400 * kmol < k < 20000 * kmol
-    assert cr.K_EFF_C == 2.0  # fitted to flow mode, docs/physics/k_eff_calibration.md
+    assert cr.K_EFF_C == 5.0  # fitted to flow mode, docs/physics/k_eff_calibration.md
     assert cr.k_effective(Tb, Tb, 0.3, 1.0) == pytest.approx(kmol)
     assert cr.k_effective(Tb, Tb + 5, 0.3, 1.0, scale=0.0) == pytest.approx(kmol)
     assert cr.k_effective(Tb, Tb + 5, 0.3, 1.0, scale=0.5) == pytest.approx(

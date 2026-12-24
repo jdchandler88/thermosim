@@ -161,7 +161,9 @@ def test_k_effective_hot_side_is_capped_at_boiling_plus_30_k(example: Example) -
     T_mean = mean_liquid_T(m.domain, m.state.T_liquid)
     sg = sc.liquid.specific_gravity
     capped = float(cr.k_effective(T_mean, cache.T_sat + 30.0, m.domain.fill_height, sg, 1.0))
-    assert c.k_liquid[m.domain.grid.is_liquid][0] == pytest.approx(capped, rel=2e-3)
+    # conducted part plus mixed part (WP25)
+    k_total = c.k_liquid[m.domain.grid.is_liquid][0] + cache.k_mix
+    assert k_total == pytest.approx(capped, rel=2e-3)
     assert cache.T_sat == pytest.approx(373.12, abs=0.2)  # sea level, SG 1.000
 
 
@@ -195,3 +197,21 @@ def test_heated_wall_does_not_superheat(example: Example) -> None:
     # mid-plane node: boiling surface (~T_sat + 10 K) plus the 25 K conduction drop in the base
     assert worst < m._cache.T_sat + 60.0
     assert m.error is None
+
+
+def test_stable_dt_does_not_scale_with_the_effective_conductivity(
+    example: Example, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def limits(c: float) -> tuple[float, float, float]:
+        monkeypatch.setattr(cr, "K_EFF_C", c)
+        sc = example("kettle_propane_40L")
+        m = Model(sc, ScheduleCommand(sc))
+        m.advance(20.0)
+        liq = m.domain.grid.is_liquid
+        return m.stable_dt_s, float(m._coeffs.k_liquid[liq][0]), m._cache.k_mix
+
+    dt_low, k_low, mix_low = limits(0.5)
+    dt_high, k_high, mix_high = limits(50.0)
+    assert dt_high == pytest.approx(dt_low, rel=0.01)
+    assert k_high == pytest.approx(k_low, rel=0.01)
+    assert mix_high > 50.0 * mix_low > 0.0

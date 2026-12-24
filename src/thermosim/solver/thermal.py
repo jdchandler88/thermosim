@@ -42,6 +42,9 @@ times slower than a single thread; the tuner then falls back to fewer threads. T
 environment variable ``THERMOSIM_THREADS`` (or the ``threads`` argument) fixes the count
 instead. Neither changes the results (the reductions use fixed blocks).
 
+Mixing. ``mix_liquid`` is an optional operator-split step after ``step`` that relaxes the liquid
+towards its mean (`solver.mixing`), used by the effective-conductivity mode.
+
 Known limitations: the solver instance owns scratch buffers, so one instance must not be
 stepped from two threads at once. A lid needs a positive heat capacity.
 """
@@ -62,6 +65,7 @@ from thermosim.core.errors import SolverError
 from thermosim.core.types import F64, I64, Domain, EnergyFlows, StepCoefficients, ThermalState
 
 from . import kernels as kn
+from . import mixing
 from .network import Network, build_network
 
 _STABILITY_MARGIN = 0.9
@@ -193,6 +197,7 @@ class ThermalSolver:
         #: Number of shell/lid substeps used by the last call to ``step`` (for diagnostics).
         self.last_substeps = 1
         self._cap = np.zeros(n_liq, dtype=np.float64)
+        self._runs = mixing.liquid_runs(self.net.liq_flat)
         self._build_layout()
         fixed = threads if threads is not None else _thread_limit()
         pool = int(numba.config.NUMBA_NUM_THREADS)  # type: ignore[attr-defined]
@@ -437,6 +442,25 @@ class ThermalSolver:
             stored_lid_headspace=float(flows[kn.F_ST_LID]),
         )
 
+    def mix_liquid(self, state: ThermalState, dt: float, k_mix: float, height: float) -> None:
+        """Mix the liquid towards its mean for ``dt`` seconds (see `solver.mixing`).
+
+        To be called after ``step``; it uses the cell heat capacities of that step, moves no
+        heat into or out of the liquid and does not advance ``state.t``.
+
+        Args:
+            state: temperatures, K; ``T_liquid`` is updated in place.
+            dt: time step, s.
+            k_mix: conductivity represented by the mixing, W/(m K); nothing happens if <= 0.
+            height: liquid depth H, m, which sets the decay time.
+        """
+        net = self.net
+        if not (k_mix > 0.0 and dt > 0.0 and height > 0.0 and net.n_liq > 1):
+            return
+        rho_c = float(self._cap.sum() / net.volume.sum())
+        removed = -math.expm1(-dt * math.pi**2 * k_mix / (height**2 * rho_c))
+        mixing.relax(state.T_liquid.reshape(-1), self._cap, *self._runs, removed)
+
     def internal_energy(self, state: ThermalState, coeffs: StepCoefficients) -> float:
         """Total internal energy in J relative to 0 K (liquid + shell + lid; headspace is 0).
 
@@ -673,6 +697,7 @@ def _warmup() -> None:
     step_args, rate_args = _toy_liquid_args()
     kn.liquid_step_ser(*step_args)
     kn.liquid_max_rate_ser(*rate_args)
+    mixing.relax(temp.copy(), vol, *mixing.liquid_runs(liq_flat), 0.5)
 
 
 @cache

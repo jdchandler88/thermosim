@@ -54,7 +54,7 @@ H_FILM_MAX = 5000.0  # natural-convection part only; nucleate boiling can exceed
 _BISECT_ITER = 9  # surface-temperature bisection of boiling rows (0.08 K for a 40 K bracket)
 _FILM_T_MIN, _FILM_T_MAX = 273.2, 392.9  # K, range of the wort property fits (with margin)
 C_SF_WATER = 0.013  # Rohsenow surface-fluid constant, water on polished stainless/copper
-K_EFF_C = 2.0  # Nu = C Ra^(1/3) of the effective conductivity closure, fitted to flow mode (WP23)
+K_EFF_C = 5.0  # Nu = C Ra^(1/3) of the effective conductivity closure, fitted to flow mode (WP25)
 HEADSPACE_GAP_M = 0.10  # m, assumed liquid-surface-to-lid distance of the enclosed cavity
 R_VAPOR = 8.314462618 / 0.01801528  # J/(kg K), water vapour gas constant
 _LUT_MIN_SIZE = 2000  # arrays larger than this use the film-temperature lookup
@@ -586,12 +586,13 @@ def k_effective(T_bulk: Num, T_hot: Num, depth: Num, sg: Num, scale: float = 1.0
     """Effective (turbulent-mixing) conductivity of the liquid, W/(m K).
 
     k_eff = k_mol * max(1, scale * C * Ra^(1/3)),   Ra = g beta |T_hot - T_bulk| H^3 / (nu alpha),
-    C = ``K_EFF_C`` (2.0), wort properties at T_bulk, H = ``depth`` (m).
+    C = ``K_EFF_C`` (5.0), wort properties at T_bulk, H = ``depth`` (m).
 
     MODELLING CLOSURE, not a measured property: it stands in for natural-convection mixing in
     the conduction-only Phase 1 model, using a Rayleigh-Benard-type scaling. C is calibrated so
     that the time to target matches the buoyant flow solver (not measurements); see
-    docs/physics/k_eff_calibration.md for the data, validity range and run-time cost.
+    docs/physics/k_eff_calibration.md for the data and validity range. The solver does not conduct
+    with all of it: see `thermosim.sim.coefficients` (WP25).
     ``scale`` multiplies the Nusselt number (not the molecular part), which keeps
     k_eff >= k_mol for any scale >= 0.
     """
