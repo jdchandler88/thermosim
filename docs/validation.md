@@ -210,49 +210,44 @@ set to `mean`; criterion: 3% at `k_eff_scale = 100`):
 
 | Example | dx (mm) | `k_eff_scale` | 3-D (s) | Lumped (s) | Error |
 |---|---|---|---|---|---|
-| `small_pot_stove` | 20 | 100 | 1265 | 1257 | +0.71% |
-| `kettle_electric_insulated` | 20 | 100 | 1547 | 1562 | -0.91% |
-| `kettle_propane_40L` | 40 | 100 | 2946 | 2971 | -0.84% |
-| `small_pot_stove` | 10 | 1 | 1261 | 1257 | +0.32% |
-| `kettle_electric_insulated` | 10 | 1 | 1533 | 1562 | -1.83% |
-| `kettle_propane_40L` | 10 | 1 | 2712 | 2971 | -8.72% |
+| `small_pot_stove` | 20 | 100 | 1282 | 1273 | +0.70% |
+| `kettle_electric_insulated` | 20 | 100 | 1571 | 1586 | -0.94% |
+| `kettle_propane_40L` | 40 | 100 | 3005 | 3026 | -0.71% |
+| `small_pot_stove` | 10 | 1 | 1282 | 1273 | +0.68% |
+| `kettle_electric_insulated` | 10 | 1 | 1570 | 1586 | -0.99% |
+| `kettle_propane_40L` | 10 | 1 | 2986 | 3026 | -1.33% |
 
-The last three rows are for information: at the default `k_eff_scale = 1` the liquid
-stratifies (hot at the bottom, cooler at the top), so the surface, which loses most of the heat
-by evaporation, is colder than the mean and the mean rises faster than in a perfectly mixed
-liquid. The propane kettle, heated from a small footprint under a deep liquid, shows it most.
-The well-mixed errors change by less than 0.4 percentage points between cell sizes of 40, 30
-and 20 mm.
+The last three rows are for information: at the default `k_eff_scale = 1` the calibrated
+effective conductivity already keeps the liquid nearly uniform.
 
-**Grid convergence** of the 40 L propane example, dx = 20, 10, 5 mm (`slow` test, about 6
+**Grid convergence** of the 40 L propane example, dx = 20, 10, 5 mm (`slow` test, about 8
 minutes):
 
-| Quantity | 20 mm | 10 mm | 5 mm | Order | Extrapolated | 5 mm error |
-|---|---|---|---|---|---|---|
-| Time to the mean-temperature target (s) | 2713.29 | 2712.13 | 2712.27 | not monotone | - | spread 1.2 s (0.04%) |
-| Rise at `center`, t = 1500 s (K) | 48.7264 | 48.7001 | 48.6948 | 2.3 | 48.6934 | 0.003% |
-| Rise at `near_wall`, t = 1500 s (K) | 56.1949 | 56.2302 | 56.2342 | 3.1 | 56.2347 | 0.001% |
+| Quantity | 20 mm | 10 mm | 5 mm | Spread |
+|---|---|---|---|---|
+| Time to the mean-temperature target (s) | 2992.25 | 2986.12 | 2986.71 | 6.1 s (0.21%) |
+| Rise at `center`, t = 1500 s (K) | 49.009 | 49.014 | 49.019 | 0.020% |
+| Rise at `near_wall`, t = 1500 s (K) | 48.996 | 49.002 | 49.005 | 0.020% |
 
-The mean-temperature time to target is almost independent of the cell size, because the whole
-run is dominated by the energy balance; it agrees to 0.04% over a factor of 4 in dx but is
-not strictly monotone at that level (the differences are 1.2 s and then -0.14 s), so no observed order
-can be given for it (the criterion "converges monotonically" is met by the local temperatures,
-not by this integral quantity). The probe temperatures converge monotonically at second to third
-order, and the 5 mm result is within 0.01% of the Richardson-extrapolated value (criterion: 2%).
+The test limits are 0.3% for the time and 0.2% for the probe rises. The 0.2% difference of the
+20 mm level is spatial: a 20 times smaller time step changes it by less than 1 s. No observed
+order of convergence is given: the time is not monotone, and at the calibrated default the probe
+differences between levels are too small to give a meaningful order. (Before WP23, with larger
+temperature gradients, the probes converged at second to third order.)
 
-**Energy balance.** `energy_balance_rel_error` of every example at 20 mm: 2.4e-16
-(electric), 1.0e-14 (propane), 4.4e-16 (pot). Limit: 1e-6.
+**Energy balance.** `energy_balance_rel_error` of every example at 20 mm: 3.2e-16
+(electric), 6.6e-15 (propane), 1.5e-16 (pot). Limit: 1e-6.
 
-**Rule of thumb.** The 40 L propane example reaches 99 C in 45.2 minutes (band: 30-60;
+**Rule of thumb.** The 40 L propane example reaches 99 C in 49.9 minutes (band: 30-60;
 ideal energy only: 38.0).
 
 **Wall boiling.** A burner delivers about 200 kW/m^2 through a 0.2 m footprint. With natural
 convection alone the base shell reached more than 2000 C; with nucleate boiling at the wall
 (`h_film_liquid`, Rohsenow) the base shell node stays at about 160 C: the wetted surface is
 about 10 K above the boiling point, and the rest is the conduction drop across the 4 mm steel
-base. Liquid cells next to the base still exceed the boiling point by up to about 40 K at the end of
-the heat-up (bulk boiling and boil-off are outside the model, requirement L4), and the
-`near_wall` probe reads up to 106 C as the mean approaches 99 C. See `docs/physics/correlations.md`.
+base. Liquid cells next to the heat source can still exceed the boiling point at the end of the
+heat-up (at 10 mm: up to 105 C for the propane kettle, 120 C at the immersed element; bulk boiling
+and boil-off are outside the model, requirement L4), while the `near_wall` probe reads 99 C. See `docs/physics/correlations.md`.
 
 **Performance.** See `benchmarks/RESULTS.md`.
 

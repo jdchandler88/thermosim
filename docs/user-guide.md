@@ -170,8 +170,8 @@ How it works, and what to keep in mind:
 - Use **20 mm** cells for a first look (a 40 L kettle runs in a few minutes), and 10 mm
   when you want the finer plume structure (about an hour for the 40 L propane example).
   Effective-conductivity mode remains the right tool for quick what-if runs.
-- The time to target differs a little from the effective-conductivity result: at 20 mm the
-  three examples take 0.4 % to 10 % longer in flow mode.
+- The time to target differs a little from the effective-conductivity result, which is fitted
+  to flow mode: within about 3 % at 20 mm over the cases it was fitted on.
 
 ## 5. Running in real time
 
@@ -234,14 +234,14 @@ insulation without a lid) are reported one at a time: fix one and the next may a
 
 - **Readings above boiling next to the heat source.** Probes or cells right next to a burner
   footprint or an element can show temperatures above the boiling point (up to about
-  222 °F). The model does not boil the liquid; it uses an "effective conductivity" to stand in
+  250 °F next to an element). The model does not boil the liquid; it uses an "effective conductivity" to stand in
   for convection, and very close to a strong heat source that shortcut lets the water there
   overheat. The average temperature and the time to target are not affected. Put probes
   away from the heat source for realistic readings. (In flow mode the liquid moves for real,
   but there is still no boiling.)
 - **Run time at fine cell sizes.** A large kettle at the 5 mm cell size can take several
-  minutes. The 10 mm size gives nearly identical heating times (within about 0.04%) in
-  well under a minute.
+  minutes. The 10 mm size gives nearly identical heating times (within about 0.2%) in
+  under a minute.
 
 ## 8. Importing measured data and comparing
 

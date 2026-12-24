@@ -209,3 +209,39 @@ coordinator's decision):
 3. A larger `coeff_refresh_s` for the film coefficients (saves about 10% of the run).
 4. Temporal blocking of the interior kernel (two steps per sweep); a complicated change for
    perhaps 30% of the kernel.
+
+## Mixing split of the effective conductivity (WP25)
+
+WP23 raised `K_EFF_C` twentyfold, which shrank the explicit time step by the same factor. Since
+WP25 the solver conducts only the pre-WP23 conductivity and applies the rest as a mixing pass
+after each step (`docs/physics/k_eff_calibration.md`), so the step limit is the pre-WP23 one.
+
+Same VM as above, 4 threads, all three variants measured in one session. "Before WP23" is
+`K_EFF_C = 0.1`, "WP23" is `K_EFF_C = 2`, both with `K_STEP_C = inf` (no split); "WP25" is the
+default.
+
+Full runs to the target:
+
+| Run | Before WP23 | WP23 | WP25 |
+|---|---|---|---|
+| propane 40 L, 10 mm, wall time | 36 s | 402 s | 36 s |
+| propane 40 L, 5 mm, wall time | 306 s | about 46 min (from the timed window) | 368 s |
+| time to target (10 mm) | 2761 s | 2989 s | 2986 s |
+| `bench_examples.py --r2` (50 L, 5 mm, 45 min) | 485 s | not run | 596 s |
+
+Wall seconds per simulated second, timed window after t = 300 s:
+
+| Example | dx | Before WP23 | WP23 | WP25 |
+|---|---|---|---|---|
+| propane 40 L | 10 mm | 0.0094 | 0.086 | 0.011 |
+| propane 40 L | 5 mm | 0.086 | 0.92 | 0.11 |
+| electric 25 L | 10 mm | 0.0082 | 0.046 | 0.010 |
+| electric 25 L | 5 mm | 0.065 | 0.45 | 0.065 |
+| small pot 5 L | 10 mm | 0.0033 | 0.0093 | 0.0025 |
+| small pot 5 L | 5 mm | 0.010 | 0.12 | 0.012 |
+
+At 10 mm the run time is back to what it was. At 5 mm a full 40 L run is 20% longer than before
+WP23 (8% of that is the later, more accurate, time to target) and the R2 case 23% longer at the
+same number of steps: the mixing pass costs up to about 1 ms per step on 400k cells. **R2 is
+still not met** (it was not before WP23 either). Running the mixing pass only every few steps
+would recover most of this; it was not done.

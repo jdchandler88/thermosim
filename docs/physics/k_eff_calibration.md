@@ -1,6 +1,11 @@
-# Calibration of the effective conductivity (WP23)
+# Calibration of the effective conductivity (WP23, WP25)
 
-## Result
+WP23 fitted the constant with `k_eff` conducted explicitly. WP25 then removed `k_eff` from the
+time-step limit and refitted it: **`K_EFF_C` is now 5.0**. The current numbers are in "Mixing
+split (WP25)" below; the sections before it are the WP23 record, including its run-time cost,
+which no longer applies.
+
+## WP23 result
 
     k_eff = k_mol * max(1, scale * C * Ra^(1/3)),   C = K_EFF_C = 2.0   (was 0.1)
     Ra    = g beta |T_hot - T_bulk| H^3 / (nu alpha)
@@ -103,7 +108,7 @@ meets the 3% goal, and therefore the cheapest. A different Ra exponent would not
 the errors differ by more than a factor of two, because the sensitivity comes from the losses
 and not from the closure.
 
-## Run-time cost
+## Run-time cost (WP23, before the split)
 
 Wall time per simulated second on the 4-core development VM (measured around t = 300 s; timings
 on this machine vary by about 30%):
@@ -128,14 +133,61 @@ At C=2 the 40 L burner time to target is 2989 s at both 20 and 10 mm. The slow g
 test now runs with `k_eff_scale = 0.05` (the old conductivity), because at the default its 5 mm
 level would take about an hour.
 
-### Proposed solver change (not done here)
+## Mixing split (WP25)
 
-Replace explicit diffusion with `k_eff` by an operator-split mixing step: advance with the
-molecular conductivity, then relax the liquid towards its heat-capacity-weighted mean,
-`T <- T_m + (T - T_m) exp(-dt / tau)` with `tau = H^2 rho cp / (pi^2 k_eff)`. It conserves
-energy, is stable for any `dt`, and removes `k_eff` from the time-step limit. An implicit solve
-of the liquid conduction would do the same. Either needs a recalibration check with the script
-above. An anisotropic conductivity (large vertically only) would not remove the cost.
+### Scheme
+
+`k_eff` (with `C = K_EFF_C = 5.0`) is divided into two parts at every coefficient refresh:
+
+    k_step = k_mol * max(1, min(scale, 0.1 / C) * C * Ra^(1/3))    # at most the pre-WP23 closure
+    k_x    = k_eff - k_step
+
+The explicit solver conducts with `k_step` (uniform, as before). After each step the liquid is
+relaxed towards its heat-capacity-weighted mean,
+
+    T <- T_m + (T - T_m) * exp(-dt / tau),    tau = H^2 (rho c_p) / (pi^2 k_x)
+
+(`thermosim/solver/mixing.py`). It uses the solver's own cell heat capacities, so energy is
+conserved to round-off, it is stable for any `dt`, and nothing crosses the liquid boundary. Flow
+mode is unchanged. `coefficients.K_STEP_C = math.inf` turns the split off for comparisons.
+
+* **Why a cap independent of `scale`.** The time step then does not depend on `K_EFF_C` or, above
+  `scale = 0.02`, on `k_eff_scale`. Forcing a well-mixed liquid (`k_eff_scale = 100`) is free.
+* **Why a global mean.** Real convection here exchanges liquid across the whole vessel (plume up,
+  return flow down the walls). A vertical-only or column-wise relaxation cannot carry heat
+  radially from the columns above a burner footprint. The global mean met the target, so no
+  variant was built.
+* **Differences from conducting all of `k_eff`.** Diffusion damps short wavelengths faster than
+  long ones; the relaxation damps all at the rate of the longest. Gradients next to the walls,
+  base and surface are therefore those of `k_step`, somewhat damped, and larger than with WP23.
+  With `C = 2` this left the surface about 2 K below the mean at low burner power (0.6 K with
+  WP23), so evaporation was too small and three cases got worse (40 L at 60%: -5.1%). A larger
+  `C` (shorter `tau`) repairs this at no cost in run time; `C = 5` was chosen. Raising the cap
+  instead also helps but costs run time.
+
+### Errors against flow mode
+
+20 mm cells; flow times are the WP23 reference runs. WP23 is `C = 2` without the split, WP25 is
+`C = 5` with it.
+
+| case | flow s | WP23 s | error | WP25 s | error |
+|---|---|---|---|---|---|
+| burner_20L_p100 | 1481 | 1462 | -1.3% | 1467 | -0.9% |
+| burner_20L_p60 | 3265 | 3189 | -2.3% | 3215 | -1.5% |
+| burner_30L_p100 | 2243 | 2213 | -1.3% | 2217 | -1.2% |
+| burner_30L_p60 | 5156 | 5038 | -2.3% | 5050 | -2.1% |
+| burner_40L_p100 | 3030 | 2989 | -1.4% | 2992 | -1.2% |
+| burner_40L_p60 | 7331 | 7188 | -2.0% | 7156 | -2.4% |
+| element_18L_p100 | 1102 | 1129 | +2.5% | 1139 | +3.4% |
+| element_18L_p50 | 2334 | 2370 | +1.5% | 2383 | +2.1% |
+| element_25L_p100 | 1567 | 1557 | -0.6% | 1574 | +0.4% |
+| element_25L_p50 | 3310 | 3268 | -1.3% | 3295 | -0.5% |
+| element_35L_p100 | 2221 | 2156 | -2.9% | 2190 | -1.4% |
+| element_35L_p50 | 4627 | 4537 | -1.9% | 4590 | -0.8% |
+| small_pot | 1283 | 1282 | -0.1% | 1282 | -0.0% |
+
+All are within -2.4% to +3.4%. The 40 L burner gives 2992 s at 20 mm and 2986 s at 10 and 5 mm.
+Run-time measurements are in `benchmarks/RESULTS.md`.
 
 ## Validity range and limitations
 
@@ -154,6 +206,5 @@ above. An anisotropic conductivity (large vertically only) would not remove the 
   the liquid; use flow mode.
 * Elements high above the base, side elements, ring burners, very viscous or very deep vessels
   and cooling runs were not calibrated.
-* `docs/validation.md` and `benchmarks/validation_report.py` still describe "well mixed" as
-  `k_eff_scale = 100`; with the new constant `5` is the same conductivity and `100` is 20 times
-  slower than before.
+* `k_eff_scale = 100` still serves as "well mixed" in `docs/validation.md`; with the split it
+  costs no run time.
